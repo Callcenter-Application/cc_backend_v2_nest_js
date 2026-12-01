@@ -1,6 +1,7 @@
 # Pick the database with --env-file (also used for ${...} interpolation below):
 #   docker compose --env-file .env.local --profile local up --build   # app + local Postgres
 #   docker compose --env-file .env.supabase up --build                # app only, Supabase DB
+# `npm run db:reset` removes the local volume and rebuilds the schema through the migrations.
 services:
   app:
     build: ./
@@ -14,16 +15,21 @@ services:
         condition: service_healthy
         # Skipped when the `local` profile is off (Supabase mode).
         required: false
+      redis:
+        condition: service_healthy
+        required: false
     restart: always
 
   db:
+    # Keep the major version equal to the Supabase project's (also used by the e2e tests).
     image: postgres:15.3-alpine
     profiles: ["local"]
     env_file:
       - ${APP_ENV_FILE:-.env.local}
     container_name: ${POSTGRES_NAME:-callbook_db}
+    # Loopback only: reachable from this machine, not from the LAN (see docs/doc.md).
     ports:
-      - "${POSTGRES_PORT}:${POSTGRES_PORT}"
+      - "127.0.0.1:${POSTGRES_PORT}:${POSTGRES_PORT}"
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -36,6 +42,18 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["local"]
+    container_name: callbook_redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:

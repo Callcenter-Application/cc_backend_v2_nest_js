@@ -57,15 +57,35 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
-## In you are using Docker compose
+## Local environment (Docker Compose)
+
+The local stack runs the API, Postgres and Redis. Postgres and Redis listen on `127.0.0.1` only. The schema is built only by the migrations (`DB_SYNCHRONIZE=false`), which the container runs on start, just as they run against Supabase.
 
 ```bash
-# Start the server
-sudo docker compose --env-file .env.supabase up --build
+# 1. Create your env file from the template
+cp .env.local.example .env.local
 
-# Stop the server
-sudo docker compose --env-file .env.supabase down -v
+# 2. Start API + Postgres + Redis
+sudo docker compose --env-file .env.local --profile local up --build -d
+
+# Rebuild the local database from zero (drops the volume, reruns the migrations)
+npm run db:reset
+
+# Stop
+sudo docker compose --env-file .env.local --profile local down
 ```
+
+A local database created earlier with `DB_SYNCHRONIZE=true` can't take the migrations, because its tables already exist. Recreate it once with `npm run db:reset`.
+
+Against Supabase (API only, no local Postgres or Redis):
+
+```bash
+sudo docker compose --env-file .env.supabase up --build
+```
+
+## End-to-end tests
+
+`npm run test:e2e` starts throwaway Postgres and Redis containers with Testcontainers, runs the migrations, boots the app and runs `test/**/*.e2e-spec.ts`. It needs Docker access without `sudo` (e.g. your user in the `docker` group).
 
 ## Deploy on Vercel
 
